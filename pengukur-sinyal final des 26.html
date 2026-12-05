@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pengukur Sinyal</title>
+<style>
+:root{--bg:#e4eaf0;--pn:#f8fafc;--ln:#c3cfda;--tx:#14213d;--mu:#53657d;--ac:#2446d8;--ax:#fff;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#0d1626;--pn:#142238;--ln:#27394f;--tx:#e8eef7;--mu:#93a4bb;--ac:#7da2ff;--ax:#0d1626;color-scheme:dark}}
+*{box-sizing:border-box;margin:0}
+body{font:15px/1.55 "Avenir Next","Segoe UI",system-ui,sans-serif;background:var(--bg);color:var(--tx);font-variant-numeric:tabular-nums}
+.w{max-width:960px;margin:0 auto;padding:20px 16px 48px}
+header{display:flex;align-items:center;gap:14px;margin-bottom:18px}
+header svg{width:44px;height:44px;flex:none;stroke:var(--ac);fill:none;stroke-width:5;stroke-linecap:round}
+h1{font-size:1.5rem;line-height:1.2;letter-spacing:-.01em}
+header p{color:var(--mu);font-size:.9rem}
+nav{display:flex;gap:6px;overflow-x:auto;margin-bottom:16px;padding-bottom:2px}
+.tab{flex:none;font:inherit;font-weight:600;color:var(--mu);background:transparent;border:1px solid var(--ln);border-radius:999px;padding:7px 16px;cursor:pointer}
+.tab[aria-selected=true]{background:var(--ac);border-color:var(--ac);color:var(--ax)}
+:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+.g{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))}
+.pn{background:var(--pn);border:1px solid var(--ln);border-radius:6px;padding:20px}
+.gauge svg{width:100%;max-width:380px;display:block;margin:0 auto}
+.gb,.gf{fill:none;stroke-width:12;stroke-linecap:round}.gb{stroke:var(--ln)}
+.gn{font:700 34px "Avenir Next","Segoe UI",system-ui,sans-serif;text-anchor:middle;fill:var(--tx)}
+.gs{font:13px system-ui,sans-serif;text-anchor:middle;fill:var(--mu)}
+.st{color:var(--mu);font-size:.9rem;min-height:3em;margin:6px 0 10px}
+.btn{font:inherit;font-weight:700;background:var(--ac);color:var(--ax);border:0;border-radius:6px;padding:11px 20px;cursor:pointer}
+.btn:disabled{opacity:.5;cursor:wait}
+canvas{width:100%;height:70px;display:block;margin-top:14px;border-top:1px solid var(--ln)}
+dl{display:grid;grid-template-columns:1fr auto;margin-bottom:12px}
+dt,dd{padding:9px 0;border-bottom:1px solid var(--ln)}
+dt{color:var(--mu)}dd{font-weight:700;font-size:1.15rem;text-align:right}
+.n{color:var(--mu);font-size:.85rem;margin-top:10px}
+label{display:block;color:var(--mu);font-size:.85rem;margin:12px 0 4px}
+select,input[type=number]{font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--ln);border-radius:6px;padding:8px 10px;width:100%}
+input[type=range]{width:100%;accent-color:var(--ac);margin-top:10px}
+.bars{display:flex;gap:5px;align-items:flex-end;height:30px;margin:6px 0 0}
+.bars i{width:10px;border-radius:2px}
+ul.sc{list-style:none;padding:0;margin:0 0 10px}
+.sc li{display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--ln);font-size:.9rem}
+.sc span{color:var(--mu)}
+details{margin-top:10px;font-size:.9rem}summary{cursor:pointer;font-weight:600}
+details li{margin:6px 0 0 18px}code{background:var(--bg);padding:1px 5px;border-radius:4px;font-size:.85em}
+.tip{font-weight:600;margin-top:6px}
+</style>
+</head>
+<body>
+<div class="w">
+<header>
+<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M6 20a26 26 0 0 1 36 0M13 28a16 16 0 0 1 22 0M20 36a6 6 0 0 1 8 0"/><circle cx="24" cy="42" r="1.5"/></svg>
+<div><h1>Pengukur sinyal</h1><p>Internet, WiFi, Bluetooth, radio, seluler, dan GPS dalam satu halaman</p></div>
+</header>
+<nav id="tabs">
+<button class="tab" data-t="net">Internet</button>
+<button class="tab" data-t="bt">Bluetooth</button>
+<button class="tab" data-t="wf">WiFi &amp; seluler</button>
+<button class="tab" data-t="rd">Radio &amp; dBm</button>
+<button class="tab" data-t="gps">GPS</button>
+</nav>
+
+<section class="g pane" id="p-net">
+<div class="pn"><div class="gauge" id="g1"></div><p class="st" id="st1">Tekan tombol untuk mengukur ping, jitter, kecepatan unduh, dan unggah.</p><button class="btn" id="go">Mulai tes</button><canvas id="sp1"></canvas></div>
+<div class="pn"><dl><dt>Ping</dt><dd id="lat">–</dd><dt>Jitter</dt><dd id="jit">–</dd><dt>Unduh</dt><dd id="dl">–</dd><dt>Unggah</dt><dd id="ul">–</dd></dl><p class="tip" id="hint"></p><p class="n">Tes memakai server Cloudflare dan menghabiskan sekitar 20 MB data. Jika gagal, matikan VPN atau ad-blocker.</p></div>
+</section>
+
+<section class="g pane" id="p-bt" hidden>
+<div class="pn"><div class="gauge" id="g2"></div><p class="st" id="st2">Pilih satu perangkat Bluetooth di sekitar Anda untuk dipantau kekuatan sinyalnya.</p><button class="btn" id="btb">Pilih perangkat</button><canvas id="sp2"></canvas></div>
+<div class="pn"><dl><dt>Kekuatan (RSSI)</dt><dd id="rssi">–</dd><dt>Perkiraan jarak</dt><dd id="dist">–</dd><dt>Perangkat</dt><dd id="bname">–</dd></dl>
+<label for="env">Lingkungan (untuk perkiraan jarak)</label><select id="env"><option value="2">Ruang terbuka</option><option value="3" selected>Dalam ruangan</option><option value="4">Banyak dinding atau penghalang</option></select>
+<p class="n">Jarak hanya perkiraan kasar karena RSSI naik-turun akibat penghalang dan pantulan. Perlu Chrome atau Edge; fitur pembacaan RSSI mungkin harus diaktifkan di <code>chrome://flags/#enable-experimental-web-platform-features</code>.</p></div>
+</section>
+
+<section class="g pane" id="p-wf" hidden>
+<div class="pn"><div class="gauge" id="g3"></div><p class="st" id="st3"></p></div>
+<div class="pn"><dl><dt>Status</dt><dd id="con">–</dd><dt>Jenis jaringan</dt><dd id="ctype">–</dd><dt>Kategori efektif</dt><dd id="ceff">–</dd><dt>Perkiraan unduh</dt><dd id="cdl">–</dd><dt>Latensi (RTT)</dt><dd id="crtt">–</dd></dl>
+<p class="n">Untuk privasi, browser tidak boleh membaca kekuatan WiFi atau seluler (dBm) secara langsung. Angka di sini adalah kualitas koneksi yang dilaporkan browser. Untuk nilai dBm asli:</p>
+<details><summary>Cara melihat dBm di perangkat Anda</summary><ul>
+<li>Android: Setelan › Tentang ponsel › Status SIM (seluler) atau Info WiFi.</li>
+<li>iPhone: ketik <code>*3001#12345#*</code> lalu panggil, buka Field Test, cari <code>rsrp</code>.</li>
+<li>Windows: <code>netsh wlan show interfaces</code>. Hasilnya persen; dBm ≈ persen ÷ 2 − 100.</li>
+<li>macOS: tahan Option, klik ikon WiFi, lihat RSSI.</li>
+<li>Linux: <code>iw dev wlan0 link</code>, lihat baris signal.</li></ul></details>
+<p style="margin-top:14px"><button class="btn" id="tow">Tafsirkan nilai dBm</button></p></div>
+</section>
+
+<section class="g pane" id="p-rd" hidden>
+<div class="pn"><div class="gauge" id="g4"></div><div class="bars" id="b4"></div>
+<label for="ty">Jenis sinyal</label><select id="ty"></select>
+<label for="dv">Kekuatan sinyal (dBm)</label><input type="number" id="dv" min="-140" max="0" step="1" value="-65"><input type="range" id="dr" min="-140" max="0" step="1" value="-65" aria-label="Geser nilai dBm"></div>
+<div class="pn"><dl><dt>Kualitas</dt><dd id="q">–</dd><dt>Persentase</dt><dd id="pc">–</dd><dt>Daya</dt><dd id="pw">–</dd></dl>
+<ul class="sc" id="sc"></ul><p class="tip" id="tip"></p>
+<p class="n">Browser tidak bisa menangkap sinyal radio. Ukur dengan penerima, SDR (misalnya RTL-SDR), atau spectrum analyzer, lalu masukkan angkanya di sini untuk ditafsirkan.</p></div>
+</section>
+
+<section class="g pane" id="p-gps" hidden>
+<div class="pn"><div class="gauge" id="g5"></div><p class="st" id="st5">Lacak lokasi untuk menilai kekuatan sinyal GPS dari akurasinya.</p><button class="btn" id="gb">Mulai lacak</button><canvas id="sp5"></canvas></div>
+<div class="pn"><dl><dt>Akurasi</dt><dd id="acc">–</dd><dt>Lintang</dt><dd id="la">–</dd><dt>Bujur</dt><dd id="lo">–</dd><dt>Kecepatan</dt><dd id="spd">–</dd></dl>
+<p class="n">Makin kecil angka akurasi, makin kuat sinyal GPS. Uji di luar ruangan untuk hasil terbaik. Jumlah satelit tidak bisa dibaca dari browser.</p></div>
+</section>
+</div>
+
+<script>
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const cl=(v,a=0,b=100)=>Math.max(a,Math.min(b,v));
+const LV=p=>p>=80?'Sangat baik':p>=60?'Baik':p>=40?'Cukup':p>=20?'Lemah':'Sangat lemah';
+const set=(id,v)=>{$('#'+id).textContent=v};
+const col=p=>`hsl(${cl(p)*1.25} 75% 45%)`;
+function gauge(id,p,big,sub){
+  const has=p!=null;
+  $('#'+id).innerHTML=`<svg viewBox="0 0 200 118" role="img" aria-label="${big}, ${sub}"><path class="gb" d="M20 100A80 80 0 0 1 180 100" pathLength="100"/><path class="gf" d="M20 100A80 80 0 0 1 180 100" pathLength="100" stroke-dasharray="${has?cl(p):0} 100" stroke="${has?col(p):'none'}"/><text x="100" y="86" class="gn">${big}</text><text x="100" y="108" class="gs">${sub}</text></svg>`;
+}
+function bars(id,p){$('#'+id).innerHTML=[1,2,3,4,5].map(i=>`<i style="height:${i*20}%;background:${p>(i-1)*20?col(p):'var(--ln)'}"></i>`).join('')}
+const H={};
+function spark(id,v){
+  const h=H[id]=H[id]||[];if(v!=null){h.push(v);if(h.length>60)h.shift()}
+  const c=$('#'+id),x=c.getContext('2d'),w=c.width=c.clientWidth*2,t=c.height=c.clientHeight*2;
+  x.clearRect(0,0,w,t);if(h.length<2)return;
+  const lo=Math.min(...h),r=(Math.max(...h)-lo)||1;
+  x.strokeStyle=getComputedStyle(document.documentElement).getPropertyValue('--ac');x.lineWidth=3;x.beginPath();
+  h.forEach((v,i)=>{const X=i/59*w,Y=t-10-(v-lo)/r*(t-20);i?x.lineTo(X,Y):x.moveTo(X,Y)});x.stroke();
+}
+function tab(n){
+  $$('.tab').forEach(b=>b.setAttribute('aria-selected',b.dataset.t==n));
+  $$('.pane').forEach(p=>p.hidden=p.id!='p-'+n);
+  ['sp1','sp2','sp5'].forEach(i=>spark(i));
+}
+$$('.tab').forEach(b=>b.onclick=()=>tab(b.dataset.t));
+
+/* Internet */
+const CF='https://speed.cloudflare.com/';
+$('#go').onclick=async()=>{
+  const b=$('#go');b.disabled=true;H.sp1=[];['lat','jit','dl','ul'].forEach(i=>set(i,'–'));set('hint','');
+  try{
+    set('st1','Mengukur ping…');
+    const t=[];
+    for(let i=0;i<9;i++){const s=performance.now();await fetch(CF+'__down?bytes=0&r='+Math.random(),{cache:'no-store'});t.push(performance.now()-s);spark('sp1',t[i])}
+    t.shift();const so=[...t].sort((a,b)=>a-b),lat=so[so.length>>1];
+    const jit=t.slice(1).reduce((a,v,i)=>a+Math.abs(v-t[i]),0)/(t.length-1);
+    set('lat',lat.toFixed(0)+' ms');set('jit',jit.toFixed(0)+' ms');
+    set('st1','Mengukur kecepatan unduh…');H.sp1=[];
+    const ac=new AbortController(),to=setTimeout(()=>ac.abort(),7000);
+    const r=await fetch(CF+'__down?bytes=20000000&r='+Math.random(),{cache:'no-store',signal:ac.signal});
+    const rd=r.body.getReader();let n=0,ln=0;const s=performance.now();let lt=s;
+    try{for(;;){const q=await rd.read();if(q.done)break;n+=q.value.length;const now=performance.now();
+      if(now-lt>300){const m=(n-ln)*8/((now-lt)/1e3)/1e6;spark('sp1',m);set('dl',m.toFixed(1)+' Mbps');lt=now;ln=n}}}
+    catch(e){if(e.name!='AbortError')throw e}
+    clearTimeout(to);
+    const dl=n*8/((performance.now()-s)/1e3)/1e6;set('dl',dl.toFixed(1)+' Mbps');
+    set('st1','Mengukur kecepatan unggah…');
+    const s2=performance.now();await fetch(CF+'__up',{method:'POST',body:new Uint8Array(1.5e6),cache:'no-store'});
+    set('ul',(1.5e6*8/((performance.now()-s2)/1e3)/1e6).toFixed(1)+' Mbps');
+    const p=Math.round(.6*cl(50*Math.log10(Math.max(dl,.01)))+.4*cl(100-(lat-20)*.55));
+    gauge('g1',p,p,LV(p));
+    set('hint',dl>=25&&lat<60?'Cocok untuk video 4K, panggilan video, dan game online.':dl>=5?'Cukup untuk video HD, panggilan video, dan browsing.':dl>=1.5?'Cukup untuk chat, musik, dan browsing ringan.':'Lambat: hanya cocok untuk pesan teks.');
+    set('st1','Selesai. Ulangi kapan saja untuk membandingkan.');
+  }catch(e){set('st1','Gagal menjangkau server tes. Periksa koneksi, matikan VPN atau ad-blocker, lalu coba lagi.')}
+  b.disabled=false;
+};
+
+/* Bluetooth */
+let ema=null;
+$('#btb').onclick=async()=>{
+  if(!navigator.bluetooth)return set('st2','Browser ini tidak mendukung Web Bluetooth. Pakai Chrome atau Edge; iPhone dan Safari tidak didukung.');
+  try{
+    const d=await navigator.bluetooth.requestDevice({acceptAllDevices:true});
+    set('bname',d.name||'(tanpa nama)');ema=null;H.sp2=[];
+    if(!d.watchAdvertisements)return set('st2','Pembacaan RSSI belum aktif. Buka chrome://flags/#enable-experimental-web-platform-features, aktifkan, lalu mulai ulang browser.');
+    d.addEventListener('advertisementreceived',e=>{
+      ema=ema==null?e.rssi:ema*.7+e.rssi*.3;
+      const p=Math.round(cl((ema+100)/55*100)),ref=e.txPower!=null?e.txPower-41:-59,m=10**((ref-ema)/(10*+$('#env').value));
+      set('rssi',Math.round(ema)+' dBm');set('dist','± '+(m<10?m.toFixed(1):Math.round(m))+' m');
+      gauge('g2',p,Math.round(ema),'dBm · '+LV(p));spark('sp2',ema);
+    });
+    await d.watchAdvertisements();
+    set('st2','Menunggu sinyal dari '+(d.name||'perangkat')+'. Dekatkan atau jauhkan perangkat untuk melihat perubahan.');
+  }catch(e){set('st2','Gagal: '+e.message)}
+};
+
+/* WiFi & seluler (info dari browser) */
+function conn(){
+  const c=navigator.connection,on=navigator.onLine;set('con',on?'Online':'Offline');
+  if(!c){gauge('g3',on?null:0,'–','Tidak didukung');return set('st3','Browser ini tidak melaporkan info jaringan (Safari, Firefox). Pakai Chrome atau Edge.')}
+  const M={'slow-2g':10,'2g':25,'3g':50,'4g':85},p=on?Math.round(.5*(M[c.effectiveType]??50)+.5*cl(c.downlink*10)):0;
+  const T={wifi:'WiFi',cellular:'Seluler',ethernet:'Kabel (Ethernet)',bluetooth:'Bluetooth',none:'Tidak ada',unknown:'Tidak diketahui',other:'Lainnya'};
+  set('ctype',T[c.type]||'Tidak dilaporkan');set('ceff',(c.effectiveType||'–').toUpperCase());
+  set('cdl',c.downlink+' Mbps');set('crtt',c.rtt+' ms');
+  gauge('g3',p,p,LV(p));set('st3','Kualitas koneksi menurut browser, diperbarui otomatis saat jaringan berubah.');
+}
+if(navigator.connection)navigator.connection.addEventListener('change',conn);
+addEventListener('online',conn);addEventListener('offline',conn);
+
+/* Radio & dBm */
+const TY={wifi:['WiFi (2,4 / 5 / 6 GHz)',-90,-40],bt:['Bluetooth / BLE',-100,-45],cell:['Seluler 4G/5G (RSRP)',-120,-70],radio:['Radio FM/AM/VHF/UHF',-110,-50],lora:['LoRa / Zigbee / IoT',-130,-70],gen:['Sinyal lain (umum)',-100,-40]};
+const TIP=['Hampir tidak ada sinyal. Pindah lokasi, dekatkan ke sumber, atau pakai antena penguat.','Sinyal lemah dan sering putus. Kurangi penghalang (dinding, logam) atau dekatkan ke sumber.','Cukup untuk pemakaian ringan; kualitas bisa turun saat ramai atau ada gangguan.','Sinyal baik dan stabil untuk hampir semua kebutuhan.','Sinyal sangat kuat. Tidak ada tindakan yang perlu dilakukan.'];
+$('#ty').innerHTML=Object.entries(TY).map(([k,v])=>`<option value="${k}">${v[0]}</option>`).join('');
+function fmt(mw){for(const [s,f] of [['W',1e3],['mW',1],['µW',1e-3],['nW',1e-6],['pW',1e-9],['fW',1e-12]])if(mw>=f)return (mw/f).toPrecision(3)+' '+s;return mw.toExponential(2)+' mW'}
+function dbm(src){
+  const [,lo,hi]=TY[$('#ty').value];
+  if(src=='r')$('#dv').value=$('#dr').value;else $('#dr').value=$('#dv').value;
+  const v=+$('#dv').value,p=Math.round(cl((v-lo)/(hi-lo)*100));
+  gauge('g4',p,v,'dBm · '+LV(p));bars('b4',p);
+  set('q',LV(p));set('pc',p+'%');set('pw',fmt(10**(v/10)));
+  $('#sc').innerHTML=[80,60,40,20,0].map(q=>`<li><span>${q?'≥ '+Math.round(lo+(hi-lo)*q/100):'< '+Math.round(lo+(hi-lo)*.2)} dBm</span>${LV(q+1)}</li>`).join('');
+  set('tip',TIP[Math.min(4,Math.floor(p/20))]);
+}
+$('#dv').oninput=()=>dbm();$('#dr').oninput=()=>dbm('r');$('#ty').onchange=()=>dbm();
+$('#tow').onclick=()=>{$('#ty').value='wifi';tab('rd');dbm()};
+
+/* GPS */
+let wid=null;
+$('#gb').onclick=()=>{
+  if(!navigator.geolocation)return set('st5','Browser ini tidak mendukung geolokasi.');
+  if(wid!=null){navigator.geolocation.clearWatch(wid);wid=null;$('#gb').textContent='Mulai lacak';return set('st5','Pelacakan dihentikan.')}
+  H.sp5=[];$('#gb').textContent='Berhenti';set('st5','Mencari sinyal GPS…');
+  wid=navigator.geolocation.watchPosition(p=>{
+    const a=p.coords.accuracy,q=Math.round(cl(100-a*2));
+    set('acc','± '+a.toFixed(1)+' m');set('la',p.coords.latitude.toFixed(5));set('lo',p.coords.longitude.toFixed(5));
+    set('spd',p.coords.speed!=null?(p.coords.speed*3.6).toFixed(1)+' km/j':'–');
+    gauge('g5',q,q,LV(q));spark('sp5',a);set('st5','Memantau langsung. Garis di bawah menunjukkan akurasi (meter); turun berarti makin baik.');
+  },e=>{set('st5','Gagal: '+e.message+(e.code==1?' Izinkan akses lokasi, atau buka halaman ini lewat https atau localhost.':''));wid=null;$('#gb').textContent='Mulai lacak'},
+  {enableHighAccuracy:true,maximumAge:0,timeout:20000});
+};
+
+/* Mulai */
+gauge('g1',null,'–','Belum diukur');gauge('g2',null,'–','Belum dipantau');gauge('g5',null,'–','Belum dilacak');
+conn();dbm();tab('net');
+</script>
+</body>
+</html>
